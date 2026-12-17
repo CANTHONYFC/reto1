@@ -1,0 +1,306 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Rutas Óptimas API",
+    "version": "1.0.0",
+    "description": "API versionada (/v1) en Go con Clean Architecture que calcula la ruta más corta entre la base de grúas más cercana y el distrito del accidente mediante Dijkstra multiorigen con cola de prioridad (container/heap). Obtén un token JWT en POST /v1/auth/login y configúralo con el botón Authorize."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Servidor actual (directo o vía proxy Nginx)"
+    }
+  ],
+  "tags": [
+    {
+      "name": "health",
+      "description": "Verificación de estado del servicio"
+    },
+    {
+      "name": "auth",
+      "description": "Autenticación y emisión de tokens JWT"
+    },
+    {
+      "name": "routes",
+      "description": "Cálculo de rutas óptimas con Dijkstra multiorigen"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Ingresa únicamente el accessToken obtenido en POST /v1/auth/login (Swagger agrega automáticamente el prefijo Bearer)."
+      }
+    },
+    "schemas": {
+      "HealthResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "ok"
+          }
+        },
+        "required": ["status"]
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": ["username", "password"],
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "Usuario configurado en AUTH_USER.",
+            "example": "admin"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "description": "Contraseña configurada en AUTH_PASSWORD.",
+            "example": "Admin123!"
+          }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "required": ["accessToken", "tokenType", "expiresIn"],
+        "properties": {
+          "accessToken": {
+            "type": "string",
+            "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+          },
+          "tokenType": {
+            "type": "string",
+            "example": "Bearer"
+          },
+          "expiresIn": {
+            "type": "integer",
+            "example": 3600
+          }
+        }
+      },
+      "OptimalRouteRequest": {
+        "type": "object",
+        "required": ["accidentLocation", "depots", "graph"],
+        "properties": {
+          "accidentLocation": {
+            "type": "string",
+            "description": "Nodo destino donde ocurrió el accidente. Debe existir en graph.",
+            "example": "San Isidro"
+          },
+          "depots": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Lista ordenada de bases de grúas disponibles. En caso de empate de distancia mínima, gana la primera base de la lista.",
+            "items": {
+              "type": "string"
+            },
+            "example": ["Miraflores", "Ate"]
+          },
+          "graph": {
+            "type": "object",
+            "description": "Lista de adyacencia ponderada (nodo -> { vecino: distancia >= 0 }).",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "example": {
+              "Miraflores": { "San Isidro": 7, "Barranco": 3 },
+              "San Isidro": { "Miraflores": 7, "Lince": 4 },
+              "Barranco": { "Miraflores": 3, "Surco": 5 },
+              "Lince": { "San Isidro": 4, "Surco": 6 },
+              "Surco": { "Barranco": 5, "Lince": 6, "Ate": 10 },
+              "Ate": { "Surco": 10 }
+            }
+          }
+        }
+      },
+      "OptimalRouteResponse": {
+        "type": "object",
+        "required": ["fromDepot", "to", "path", "distance"],
+        "properties": {
+          "fromDepot": {
+            "type": "string",
+            "example": "Miraflores"
+          },
+          "to": {
+            "type": "string",
+            "example": "San Isidro"
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": ["Miraflores", "San Isidro"]
+          },
+          "distance": {
+            "type": "number",
+            "example": 7
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": ["statusCode", "error", "message"],
+        "properties": {
+          "statusCode": {
+            "type": "integer",
+            "example": 400
+          },
+          "error": {
+            "type": "string",
+            "example": "Bad Request"
+          },
+          "message": {
+            "type": "string",
+            "example": "El grafo contiene distancias negativas. El algoritmo de Dijkstra requiere pesos mayores o iguales a 0."
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["health"],
+        "summary": "Verifica que el servicio está activo (endpoint público)",
+        "responses": {
+          "200": {
+            "description": "Servicio disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/login": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Inicia sesión y genera un token JWT de acceso",
+        "description": "Valida usuario y contraseña contra AUTH_USER y AUTH_PASSWORD definidos en .env y devuelve un JWT firmado con HS256.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Token JWT generado correctamente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada inválida (JSON mal formado o credenciales vacías).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credenciales inválidas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/routes/optimal": {
+      "post": {
+        "tags": ["routes"],
+        "summary": "Calcula la ruta más corta desde la base de grúas más cercana hasta el accidente",
+        "description": "Ejecuta Dijkstra multiorigen con cola de prioridad (container/heap). Si varias bases empatan en la menor distancia, gana la primera base en la lista depots.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptimalRouteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ruta óptima calculada exitosamente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptimalRouteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada inválida, distancias negativas o nodos inexistentes en el grafo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autorizado (falta token JWT o es inválido/expirado).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Entidad no procesable: ninguna base de grúas puede alcanzar la ubicación del accidente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

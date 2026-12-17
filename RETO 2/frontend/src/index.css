@@ -1,0 +1,66 @@
+:root {
+  color-scheme: light;
+
+  /* Misma paleta visual que Traductor de Endosos */
+  --brand-green: #05be50;
+  --brand-green-hover: #00a343;
+  --brand-green-dark: #00913b;
+  --brand-green-soft: #e9faf0;
+  --brand-green-border: #a7eec3;
+
+  --brand-blue: #0039a6;
+  --brand-blue-hover: #002c82;
+  --brand-blue-soft: #edf4ff;
+  --brand-blue-border: #bfd6ff;
+
+  --accent-sky: #7ec8f2;
+  --accent-sky-soft: #e5f4fd;
+
+  --topbar-dark: #2c3a3a;
+  --surface-bg: #f6f8fa;
+  --surface-card: #ffffff;
+  --surface-subtle: #f8fafc;
+  --border-light: #e5eaf0;
+  --border-medium: #d1dae5;
+
+  --text-primary: #182230;
+  --text-secondary: #475467;
+  --text-muted: #667085;
+
+  --danger-bg: #fef2f2;
+  --danger-border: #fecaca;
+  --danger-accent: #dc2626;
+  --danger-text: #991b1b;
+
+  --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont,
+    'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    sans-serif;
+  --font-mono: 'Cascadia Code', 'Fira Code', Consolas, ui-monospace, monospace;
+
+  font-family: var(--font-sans);
+  background-color: var(--surface-bg);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--surface-bg);
+  color: var(--text-primary);
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}

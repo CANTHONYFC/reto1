@@ -1,0 +1,7 @@
+.env
+.env.*
+*.log
+.git
+.gitignore
+bin/
+coverage.out
