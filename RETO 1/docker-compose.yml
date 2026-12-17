@@ -1,0 +1,75 @@
+services:
+  db:
+    image: postgres:16.6-alpine
+    container_name: endosos-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-Segura123}
+      POSTGRES_DB: ${DB_NAME:-endosos}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-endosos}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  backend:
+    image: endosos-backend:1.0.0
+    container_name: endosos-backend
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: production
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-Segura123}
+      DB_NAME: ${DB_NAME:-endosos}
+      DB_CONNECT_TIMEOUT_MS: ${DB_CONNECT_TIMEOUT_MS:-5000}
+      DB_STATEMENT_TIMEOUT_MS: ${DB_STATEMENT_TIMEOUT_MS:-5000}
+      PORT: 3000
+      HOST: 0.0.0.0
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+      JWT_SECRET: ${JWT_SECRET:-endosos-demo-jwt-secret-change-in-prod-32chars}
+      JWT_EXPIRES_IN_SEC: ${JWT_EXPIRES_IN_SEC:-3600}
+      AUTH_USER: ${AUTH_USER:-admin}
+      AUTH_PASSWORD: ${AUTH_PASSWORD:-Admin123!}
+    ports:
+      - "${PORT:-3000}:3000"
+
+  frontend:
+    image: endosos-frontend:1.0.0
+    container_name: endosos-frontend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: production
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:3000}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+
+  backend-test:
+    image: endosos-backend-test:1.0.0
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: test
+    profiles:
+      - test
+
+volumes:
+  postgres_data:
